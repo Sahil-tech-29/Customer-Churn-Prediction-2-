@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Churn Radar — Dashboard{% endblock %}
+{% block content %}
+
+<div class="eyebrow">Prediction Log</div>
+<h1>Dashboard</h1>
+<p class="sub">Every prediction made through the form or the REST API is stored in SQLite. Showing the most recent 100 records.</p>
+
+<div class="grid-3" style="margin-bottom:24px;">
+  <div class="stat-box">
+    <div class="stat-num">{{ total }}</div>
+    <div class="stat-label">Total predictions logged</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-num" style="color:var(--signal-high);">{{ churn_count }}</div>
+    <div class="stat-label">Predicted to churn</div>
+  </div>
+  <div class="stat-box">
+    <div class="stat-num" style="color:var(--accent);">{{ churn_rate }}%</div>
+    <div class="stat-label">Observed churn rate (this log)</div>
+  </div>
+</div>
+
+<div class="panel">
+  {% if history|length == 0 %}
+    <p style="color:var(--text-dim);text-align:center;padding:40px 0;">
+      No predictions yet. Head to <a href="/">Predict</a> to score your first customer.
+    </p>
+  {% else %}
+  <table>
+    <thead>
+      <tr>
+        <th>Customer</th>
+        <th>Contract</th>
+        <th>Tenure</th>
+        <th>Monthly $</th>
+        <th>Prediction</th>
+        <th>Probability</th>
+        <th>Logged at</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in history %}
+      <tr id="row-{{ row.id }}">
+        <td>{{ row.customer_name }}</td>
+        <td>{{ row.contract }}</td>
+        <td>{{ row.tenure }} mo</td>
+        <td>${{ "%.2f"|format(row.monthly_charges) }}</td>
+        <td>
+          {% if row.churn_prediction == 'Yes' %}
+            <span class="pill pill-yes">Churn</span>
+          {% else %}
+            <span class="pill pill-no">Retain</span>
+          {% endif %}
+        </td>
+        <td style="font-family:var(--font-display);">{{ "%.1f"|format(row.churn_probability * 100) }}%</td>
+        <td style="color:var(--text-dim);font-size:12.5px;">{{ row.created_at }}</td>
+        <td><button class="btn-ghost" style="padding:5px 10px;font-size:12px;" onclick="deleteRow({{ row.id }})">Delete</button></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+</div>
+
+<div class="footer-note">
+  Model trained with ROC-AUC {{ metrics.roc_auc }} on {{ metrics.n_train + metrics.n_test }} synthetic customer records.
+  Top predictive features: {% for f in metrics.top_features[:5] %}<code>{{ f.feature }}</code>{% if not loop.last %}, {% endif %}{% endfor %}.
+</div>
+
+<script>
+async function deleteRow(id) {
+  if (!confirm('Delete this prediction record?')) return;
+  await fetch('/api/history/' + id, { method: 'DELETE' });
+  document.getElementById('row-' + id).remove();
+}
+</script>
+
+{% endblock %}

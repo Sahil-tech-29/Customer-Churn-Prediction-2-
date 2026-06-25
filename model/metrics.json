@@ -1,0 +1,82 @@
+{
+  "accuracy": 0.6775,
+  "precision": 0.586,
+  "recall": 0.677,
+  "f1_score": 0.6282,
+  "roc_auc": 0.7625,
+  "confusion_matrix": [
+    [
+      162,
+      77
+    ],
+    [
+      52,
+      109
+    ]
+  ],
+  "n_train": 1600,
+  "n_test": 400,
+  "churn_rate": 0.402,
+  "top_features": [
+    {
+      "feature": "Contract_Month-to-month",
+      "importance": 0.162
+    },
+    {
+      "feature": "tenure",
+      "importance": 0.1564
+    },
+    {
+      "feature": "Contract_Two year",
+      "importance": 0.1347
+    },
+    {
+      "feature": "TotalCharges",
+      "importance": 0.1171
+    },
+    {
+      "feature": "MonthlyCharges",
+      "importance": 0.0913
+    },
+    {
+      "feature": "Contract_One year",
+      "importance": 0.0339
+    },
+    {
+      "feature": "OnlineSecurity_No",
+      "importance": 0.0177
+    },
+    {
+      "feature": "InternetService_Fiber optic",
+      "importance": 0.0158
+    },
+    {
+      "feature": "TechSupport_No",
+      "importance": 0.0155
+    },
+    {
+      "feature": "Partner_Yes",
+      "importance": 0.0146
+    },
+    {
+      "feature": "PaymentMethod_Electronic check",
+      "importance": 0.0144
+    },
+    {
+      "feature": "MultipleLines_No",
+      "importance": 0.014
+    },
+    {
+      "feature": "Partner_No",
+      "importance": 0.0137
+    },
+    {
+      "feature": "PaperlessBilling_No",
+      "importance": 0.0135
+    },
+    {
+      "feature": "MultipleLines_Yes",
+      "importance": 0.0131
+    }
+  ]
+}

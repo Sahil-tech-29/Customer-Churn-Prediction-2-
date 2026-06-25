@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}Churn Radar — Predict{% endblock %}
+{% block content %}
+
+<div class="eyebrow">Customer Churn Prediction</div>
+<h1>Will this customer churn?</h1>
+<p class="sub">
+  Enter a customer's profile and usage details. The model — a Random Forest trained on
+  {{ metrics.n_train + metrics.n_test }} customer records — scores their churn risk in real time.
+  Every prediction is logged to SQLite for the dashboard below.
+</p>
+
+<div class="grid-2">
+  <div class="panel">
+    <form id="predict-form">
+      <label>Customer name (optional, for your records)</label>
+      <input type="text" id="customer_name" placeholder="e.g. Jane Doe">
+
+      <div class="field-row">
+        <div>
+          <label>Gender</label>
+          <select id="gender">
+            {% for v in schema.categories.gender %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Senior citizen</label>
+          <select id="SeniorCitizen">
+            <option value="0">No</option>
+            <option value="1">Yes</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Has partner</label>
+          <select id="Partner">
+            {% for v in schema.categories.Partner %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Has dependents</label>
+          <select id="Dependents">
+            {% for v in schema.categories.Dependents %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <label>Tenure (months with company)</label>
+      <input type="number" id="tenure" value="12" min="0" max="100">
+
+      <div class="field-row">
+        <div>
+          <label>Phone service</label>
+          <select id="PhoneService">
+            {% for v in schema.categories.PhoneService %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Multiple lines</label>
+          <select id="MultipleLines">
+            {% for v in schema.categories.MultipleLines %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <label>Internet service</label>
+      <select id="InternetService">
+        {% for v in schema.categories.InternetService %}<option value="{{v}}">{{v}}</option>{% endfor %}
+      </select>
+
+      <div class="field-row">
+        <div>
+          <label>Online security</label>
+          <select id="OnlineSecurity">
+            {% for v in schema.categories.OnlineSecurity %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Tech support</label>
+          <select id="TechSupport">
+            {% for v in schema.categories.TechSupport %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <label>Contract type</label>
+      <select id="Contract">
+        {% for v in schema.categories.Contract %}<option value="{{v}}">{{v}}</option>{% endfor %}
+      </select>
+
+      <div class="field-row">
+        <div>
+          <label>Paperless billing</label>
+          <select id="PaperlessBilling">
+            {% for v in schema.categories.PaperlessBilling %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+        <div>
+          <label>Payment method</label>
+          <select id="PaymentMethod">
+            {% for v in schema.categories.PaymentMethod %}<option value="{{v}}">{{v}}</option>{% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div class="field-row">
+        <div>
+          <label>Monthly charges ($)</label>
+          <input type="number" id="MonthlyCharges" value="70" step="0.01">
+        </div>
+        <div>
+          <label>Total charges ($)</label>
+          <input type="number" id="TotalCharges" value="840" step="0.01">
+        </div>
+      </div>
+
+      <button type="submit" class="btn-primary">Run prediction</button>
+    </form>
+  </div>
+
+  <div>
+    <div class="result-card" id="result-card">
+      <div class="risk-ring" id="risk-ring" style="border-color:var(--line);color:var(--text-dim);">—</div>
+      <div class="risk-label" id="risk-label" style="color:var(--text-dim);">Awaiting input</div>
+      <p style="color:var(--text-dim);font-size:13px;margin-top:14px;">
+        Fill in the form and click "Run prediction" to see this customer's churn probability.
+      </p>
+    </div>
+
+    <div class="panel" style="margin-top:18px;">
+      <div class="eyebrow" style="margin-bottom:14px;">Model snapshot</div>
+      <table>
+        <tr><td>ROC-AUC</td><td style="text-align:right;font-family:var(--font-display);">{{ metrics.roc_auc }}</td></tr>
+        <tr><td>Accuracy</td><td style="text-align:right;font-family:var(--font-display);">{{ metrics.accuracy }}</td></tr>
+        <tr><td>Recall (catches churners)</td><td style="text-align:right;font-family:var(--font-display);">{{ metrics.recall }}</td></tr>
+        <tr><td>Training rows</td><td style="text-align:right;font-family:var(--font-display);">{{ metrics.n_train }}</td></tr>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="footer-note">
+  REST API available at <code>/api/predict</code>, <code>/api/predict/batch</code>,
+  <code>/api/history</code>, <code>/api/stats</code>, <code>/api/schema</code>, <code>/api/metrics</code>.
+</div>
+
+<script>
+const form = document.getElementById('predict-form');
+const ring = document.getElementById('risk-ring');
+const label = document.getElementById('risk-label');
+const card = document.getElementById('result-card');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const payload = {
+    customer_name: document.getElementById('customer_name').value || 'Unknown',
+    gender: document.getElementById('gender').value,
+    SeniorCitizen: parseInt(document.getElementById('SeniorCitizen').value),
+    Partner: document.getElementById('Partner').value,
+    Dependents: document.getElementById('Dependents').value,
+    tenure: parseInt(document.getElementById('tenure').value),
+    PhoneService: document.getElementById('PhoneService').value,
+    MultipleLines: document.getElementById('MultipleLines').value,
+    InternetService: document.getElementById('InternetService').value,
+    OnlineSecurity: document.getElementById('OnlineSecurity').value,
+    TechSupport: document.getElementById('TechSupport').value,
+    Contract: document.getElementById('Contract').value,
+    PaperlessBilling: document.getElementById('PaperlessBilling').value,
+    PaymentMethod: document.getElementById('PaymentMethod').value,
+    MonthlyCharges: parseFloat(document.getElementById('MonthlyCharges').value),
+    TotalCharges: parseFloat(document.getElementById('TotalCharges').value),
+  };
+
+  label.textContent = 'Scoring…';
+  label.style.color = 'var(--text-dim)';
+
+  try {
+    const res = await fetch('/api/predict', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+
+    if (data.error) {
+      label.textContent = 'Error: ' + data.error;
+      label.style.color = 'var(--signal-high)';
+      return;
+    }
+
+    const pct = Math.round(data.churn_probability * 100);
+    let colorVar, riskClass;
+    if (data.risk_level === 'High') { colorVar = 'var(--signal-high)'; riskClass='risk-high'; }
+    else if (data.risk_level === 'Medium') { colorVar = 'var(--signal-mid)'; riskClass='risk-mid'; }
+    else { colorVar = 'var(--signal-low)'; riskClass='risk-low'; }
+
+    ring.style.borderColor = colorVar;
+    ring.style.color = colorVar;
+    ring.textContent = pct + '%';
+
+    label.className = 'risk-label ' + riskClass;
+    label.textContent = data.risk_level + ' RISK · ' + (data.churn_prediction === 'Yes' ? 'Likely to churn' : 'Likely to stay');
+  } catch (err) {
+    label.textContent = 'Request failed — is the server running?';
+    label.style.color = 'var(--signal-high)';
+  }
+});
+</script>
+
+{% endblock %}
